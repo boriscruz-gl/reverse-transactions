@@ -1,0 +1,380 @@
+openapi: 3.0.3
+info:
+  title: Reverse Transaction API (Backoffice)
+  description: Especificación técnica para la gestión de reversión de transacciones
+  version: 1.0.0
+  license:
+    name: "© 2026 GlobalLogic. Todos los derechos reservados."
+
+# 1. Definición de Servidores
+servers:
+  - url: https://myservernewbackoffice-dev.com/api/v1
+    description: Servidor de Desarrollo
+  - url: https://myservernewbackoffice-qa.com/api/v1
+    description: Servidor de Pruebas
+  - url: https://myservernewbackoffice-prod.com/api/v1
+    description: Servidor de Producción
+
+# 2. Seguridad Global
+# Al ponerlo aquí, todos los endpoints requerirán el token por defecto.
+security:
+  - BearerAuth: []
+# Definición de Tags
+tags:
+  - name: Agent Account
+    description: Endpoints relacionados con la consulta de cuentas de agentes y workstations.
+  - name: Transactions
+    description: Operaciones de consulta y reversión de transacciones.
+paths:
+  /get-agent-account:
+    get:
+      tags:
+        - Agent Account
+      summary: Obtener cuentas de agentes
+      description: >
+        Retorna una lista de cuentas de agentes. 
+        **Nota:** Es obligatorio proporcionar al menos uno de los dos parámetros (`workstation` o `accountID`).
+      parameters:
+        - name: workstation
+          in: query
+          description: >
+            Identificador de la estación de trabajo. 
+            Obligatorio si `accountID` no está presente.
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            example: "L26001"
+        - name: accountID
+          in: query
+          description: >
+            Identificador único de la cuenta. 
+            Obligatorio si `workstation` no está presente.
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            example: "99D23401"
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentAccountResponse'
+              examples:
+                RespuestaPorWorkstation:
+                  summary: Ejemplo usando Workstation
+                  value:
+                    agentAccounts:
+                      - account: "L26001"
+                        name: "Kiosko Calamuchita"
+                        agentAccount: "WS-99D23401"
+                RespuestaPorAccountID:
+                  summary: Ejemplo usando AccountID
+                  value:
+                    agentAccounts:
+                      - account: "99D23401"
+                        name: "Sarah Johnson"
+                        agentAccount: "AG-99D23401"
+        '400':
+          description: Solicitud incorrecta. Falta enviar al menos uno de los parámetros requeridos.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /transactions:
+    get:
+      tags:
+        - Transactions
+      summary: Consultar transacciones
+      description: Recupera el listado de transacciones filtradas por cuenta, fecha y tipo de moneda.
+      parameters:
+        - name: agentAccount
+          in: query
+          required: true
+          description: Identificador de la cuenta del agente.
+          schema:
+            type: string
+            example: "AG-99D234"
+        - name: date
+          in: query
+          required: true
+          description: Fecha de las transacciones (Formato DD-MM-YYYY).
+          schema:
+            type: string
+            example: "11-08-2025"
+        - name: currencyType
+          in: query
+          required: true
+          description: Tipo de moneda para filtrar.
+          schema:
+            type: string
+            enum: [ARS, USD]
+            example: "ARS"
+        - name: controlSignature
+          in: query
+          required: false
+          description: Firma de control opcional para filtrar una transacción específica.
+          schema:
+            type: string
+            example: "CS-2025-0012"
+      responses:
+        '200':
+          description: Lista de transacciones obtenida con éxito.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+              examples:
+                SinControlSignature:
+                  summary: Listado general sin ControlSignature
+                  value:
+                    transactions:
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 210000.00, currency: "ARS", status: "Reversed", allowReverse: false, debitOrCredit: "D", "paymentItemID": "PI7" }
+                      - { transactionId: "TXN004", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 470.00, currency: "ARS", status: "Completed", allowReverse: true, debitOrCredit: "D", "paymentItemID": "PI6" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 2100.00, currency: "ARS", status: "Pending", allowReverse: false, debitOrCredit: "C", "paymentItemID": "PI5" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 2100.00, currency: "ARS", status: "Pending", allowReverse: false, debitOrCredit: "C", "paymentItemID": "PI4" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 875.25, currency: "ARS", status: "Completed", allowReverse: false, debitOrCredit: "D", "paymentItemID": "PI3" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 875.25, currency: "ARS", status: "Completed", allowReverse: true, debitOrCredit: "D", "paymentItemID": "PI2" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 630.50, currency: "ARS", status: "Completed", allowReverse: false, debitOrCredit: "C", "paymentItemID": "PI8" }
+                      - { transactionId: "TXN005", controlSignature: "CS-2025-0012", agentAccount: "AG-99D234", billerAccount: "BL-2152M601", date: "11:08:2025 04:30:00", amount: 630.50, currency: "ARS", status: "Completed", allowReverse: true, debitOrCredit: "D", "paymentItemID": "PI1" }
+                    totalAmountARS: 217681.50
+                    totalAmountUSD: 0
+                ConControlSignature:
+                  summary: Filtrado por controlSignature
+                  value:
+                    transactions:
+                      - transactionId: "TXN005"
+                        controlSignature: "CS-2025-0012"
+                        agentAccount: "AG-99D234"
+                        billerAccount: "BL-2152M601"
+                        date: "11:08:2025 04:30:00"
+                        amount: 630.50
+                        currency: "ARS"
+                        status: "Completed"
+                        allowReverse: true
+                        debitOrCredit: "D"
+                    totalAmountARS: 630.50
+                    totalAmountUSD: 0
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /transactions/{paymentItemID}:
+    get:
+      tags:
+        - Transactions
+      summary: Obtener transacción por ID de ítem de pago
+      description: Recupera el detalle extendido de una transacción específica.
+      parameters:
+        - name: paymentItemID
+          in: path
+          required: true
+          description: Identificador único del ítem de pago.
+          schema:
+            type: string
+            example: "PI8"
+      responses:
+        '200':
+          description: Detalle de la transacción encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionDetail'
+        '404':
+          description: No se encontró la transacción.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /transactions/reverse:
+    post:
+      tags:
+        - Transactions
+      summary: Reversar una transacción
+      description: Realiza la reversión de una transacción existente basándose en su paymentItemID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReverseTransactionRequest'
+      responses:
+        '200':
+          description: Operación exitosa. La transacción ha sido reversada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Transaction PI8 has been successfully reversed."
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          description: Error interno al intentar reversar la transacción.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  responses:
+    UnauthorizedError:
+      description: No autorizado. Token JWT inválido o ausente.
+  
+  schemas:
+    AgentAccountResponse:
+      type: object
+      properties:
+        agentAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentAccount'
+    
+    AgentAccount:
+      type: object
+      required:
+        - account
+        - name
+        - agentAccount
+      properties:
+        account:
+          type: string
+        name:
+          type: string
+        agentAccount:
+          type: string
+    TransactionResponse:
+      type: object
+      properties:
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        totalAmountARS:
+          type: number
+          format: double
+        totalAmountUSD:
+          type: number
+          format: double
+
+    Transaction:
+      type: object
+      properties:
+        transactionId:
+          type: string
+        controlSignature:
+          type: string
+        agentAccount:
+          type: string
+        billerAccount:
+          type: string
+        date:
+          type: string
+          description: Fecha y hora en formato DD:MM:YYYY HH:mm:ss
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+          enum: [ARS, USD]
+        status:
+          type: string
+          enum: [Completed, Pending, Reversed]
+        allowReverse:
+          type: boolean
+        debitOrCredit:
+          type: string
+          enum: [D, C]
+        paymentItemID:
+          type: string
+    TransactionDetail:
+      type: object
+      properties:
+        transactionID:
+          type: string
+        status:
+          type: string
+          enum: [Completed, Pending, Reversed]
+        controlSignature:
+          type: string
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+          example: "ARS"
+        workstation:
+          type: string
+        paymentMethod:
+          type: string
+          example: "Credit"
+        commission:
+          type: number
+          format: double
+        taxes:
+          type: number
+          format: double
+        externalReference:
+          type: string
+        createdBy:
+          type: string
+          format: email
+        source:
+          type: string
+        transactionType:
+          type: string
+        description:
+          type: string
+        systemReference:
+          type: string
+        paymentItemID:
+          type: string
+      example:
+        transactionID: "TXN005"
+        status: "Completed"
+        controlSignature: "CS-2025-008"
+        amount: 210000.00
+        currency: "ARS"
+        workstation: "WS-ABCD1234"
+        paymentMethod: "Credit"
+        commission: 4200.00
+        taxes: 0.00
+        externalReference: "TXN-966334"
+        createdBy: "central.station.kiosk@westernunion.com"
+        source: "Call Center"
+        transactionType: "Payment"
+        description: "Internet Service Payment"
+        systemReference: "TXN027"
+        paymentItemID: "PI8"
+    ReverseTransactionRequest:
+      type: object
+      required:
+        - requesterName
+        - reason
+        - paymentItemID
+      properties:
+        requesterName:
+          type: string
+          example: "Harry and Lloyd"
+        reason:
+          type: string
+          example: "Fraudulent transaction"
+        comment:
+          type: string
+          example: "Please reverse this transaction as it was made in error. Thank you."
+        paymentItemID:
+          type: string
+          example: "PI8"
+        creditOrDebit:
+          type: string
+          enum: [C,D]
+          example: "D"
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "ERR-500"
+        message:
+          type: string
+          example: "Error al intentar reversar la transacción. Intente nuevamente más tarde."
+        timestamp:
+          type: string
+          format: date-time
